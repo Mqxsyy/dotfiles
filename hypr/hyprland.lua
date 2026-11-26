@@ -42,11 +42,14 @@ local quietStartup = 60000 -- ms
 -- Opening one of the apps switches to its workspace.
 local appRules = {}
 for _, app in ipairs(startupApps) do
-	table.insert(appRules, hl.window_rule({
-		name = app.class .. "-workspace",
-		match = { class = app.class },
-		workspace = app.workspace,
-	}))
+	table.insert(
+		appRules,
+		hl.window_rule({
+			name = app.class .. "-workspace",
+			match = { class = app.class },
+			workspace = app.workspace,
+		})
+	)
 end
 
 hl.on("hyprland.start", function()
@@ -63,11 +66,14 @@ hl.on("hyprland.start", function()
 		rule:set_enabled(false)
 	end
 	for _, app in ipairs(startupApps) do
-		table.insert(quietRules, hl.window_rule({
-			name = app.class .. "-workspace-quiet",
-			match = { class = app.class },
-			workspace = app.workspace .. " silent",
-		}))
+		table.insert(
+			quietRules,
+			hl.window_rule({
+				name = app.class .. "-workspace-quiet",
+				match = { class = app.class },
+				workspace = app.workspace .. " silent",
+			})
+		)
 	end
 	hl.timer(function()
 		for _, rule in ipairs(quietRules) do
@@ -84,7 +90,6 @@ hl.on("hyprland.start", function()
 		hl.exec_cmd(app.command)
 	end
 end)
-
 
 ---------------
 --- Visuals ---
@@ -159,6 +164,8 @@ hl.config({
 
 hl.config({
 	misc = {
+		bell_sound = "none",
+
 		force_default_wallpaper = -1,
 		disable_hyprland_logo = true,
 		disable_splash_rendering = true,
@@ -172,7 +179,6 @@ hl.config({
 		lockdead_screen_delay = 5000,
 	},
 })
-
 
 ----------------
 --- Keybinds ---

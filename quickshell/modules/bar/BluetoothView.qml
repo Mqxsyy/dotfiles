@@ -1,21 +1,27 @@
+import Quickshell
 import Quickshell.Bluetooth
 import QtQuick
 import qs.config
 import qs.components
 import "../../utils/icons.js" as Icons
 
-// Bluetooth on/off and devices. Click a device to connect, disconnect,
-// pair or forget it. Looks for new devices while shown.
+// Bluetooth on/off and devices, in two lists: "My devices" (paired) and
+// "Nearby" (found by the scan, not paired). Click a device to connect,
+// disconnect or forget it; pairing opens Blueman, which answers the
+// device's pairing request (the shell can't). Looks for new devices while shown.
 // Shown when the bar's status card expands on the bluetooth icon (or "> bluetooth").
 Column {
     id: root
 
     property bool active: true
     readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
-    // Paired devices first, then the rest by name.
     readonly property var devices: (adapter?.devices.values ?? [])
         .filter(device => device.paired || device.name !== "")
-        .sort((a, b) => (b.paired - a.paired) || a.name.localeCompare(b.name))
+    // Connected first, then by name.
+    readonly property var myDevices: devices.filter(device => device.paired)
+        .sort((a, b) => (b.connected - a.connected) || a.name.localeCompare(b.name))
+    readonly property var nearby: devices.filter(device => !device.paired)
+        .sort((a, b) => a.name.localeCompare(b.name))
 
     // The device whose actions are showing.
     property var expanded: null
@@ -66,24 +72,69 @@ Column {
         wrapMode: Text.Wrap
     }
 
-    ListView {
+    Flickable {
         id: list
 
         width: parent.width
         height: Math.min(contentHeight, 340)
         visible: root.adapter?.enabled ?? false
+        contentHeight: sections.implicitHeight
         clip: true
-        spacing: 2
         boundsBehavior: Flickable.StopAtBounds
-        model: root.devices
 
-        delegate: ListRow {
+        Column {
+            id: sections
+
+            width: list.width - (scrollbar.visible ? 12 : 0) // room for the scrollbar
+            spacing: 2
+
+            SectionTitle {
+                visible: root.myDevices.length > 0
+                bottomPadding: 4
+                text: "My devices"
+            }
+
+            Repeater {
+                model: root.myDevices
+                delegate: deviceRow
+            }
+
+            SectionTitle {
+                topPadding: root.myDevices.length > 0 ? 10 : 0
+                bottomPadding: 4
+                text: "Nearby"
+            }
+
+            Repeater {
+                model: root.nearby
+                delegate: deviceRow
+            }
+
+            Text {
+                visible: root.nearby.length === 0
+                text: "Looking for devices…"
+                color: Theme.textSecondary
+                font.pixelSize: Theme.fontSmall
+            }
+        }
+
+        Scrollbar {
+            id: scrollbar
+            flickable: list
+        }
+    }
+
+    // One device; click it for its actions.
+    Component {
+        id: deviceRow
+
+        ListRow {
             id: row
 
             required property var modelData
             readonly property var device: modelData
 
-            width: list.width
+            width: sections.width
             glyph: device.connected ? Icons.bluetoothConnected : Icons.bluetooth
             title: device.name || device.address
             subtitle: root.status(device)
@@ -98,7 +149,7 @@ Column {
 
                 PanelButton {
                     primary: true
-                    label: row.device.connected ? "Disconnect" : row.device.paired ? "Connect" : "Pair"
+                    label: row.device.connected ? "Disconnect" : row.device.paired ? "Connect" : "Pair in Blueman"
                     onClicked: {
                         root.expanded = null;
                         if (row.device.connected)
@@ -106,7 +157,7 @@ Column {
                         else if (row.device.paired)
                             row.device.connect();
                         else
-                            row.device.pair();
+                            Quickshell.execDetached(["blueman-manager"]);
                     }
                 }
 
@@ -120,12 +171,5 @@ Column {
                 }
             }
         }
-    }
-
-    Text {
-        visible: list.visible && list.count === 0
-        text: "Looking for devices…"
-        color: Theme.textSecondary
-        font.pixelSize: Theme.fontSmall
     }
 }
